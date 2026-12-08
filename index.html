@@ -1,0 +1,308 @@
+<!doctype html>
+<html lang="gu">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0e0f12">
+</head>
+<body>
+<title>સૂર લેબ ટ્યુનર</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Michroma&family=Noto+Sans+Gujarati:wght@400;600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE everyday tool: a musician's instrument display
+   IDEA PitchLab's chromatic spectrogram: one octave folded into 12 note lanes, sound glows on its lane as it scrolls
+   PICTURE the scrolling note-lane spectrogram filling the screen
+   COLOUR black ground, grey lane rules, one hue per note around the colour wheel, green when in tune
+   TYPE Michroma for note letters and figures + Noto Sans Gujarati
+   LAYOUT readout strip on top, spectrogram fills the middle, control bar at the bottom; same order on phone */
+:root{color-scheme:dark;--bg:#030304;--panel:#0e0f12;--line:#26282d;--ink:#eceef2;--mute:#9ba1ab;--ok:#3ee07a;--amb:#ffb02e;--bad:#ff4f43;--btn:#1b1d22}
+html,body{height:100%;margin:0}
+[hidden]{display:none!important}
+*{box-sizing:border-box;min-width:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.4 "Noto Sans Gujarati",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
+.top{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+.note{display:flex;align-items:baseline;gap:6px;min-width:4.6em}
+#nn{font:400 clamp(34px,6vw,52px)/1 Michroma,"Noto Sans Gujarati",sans-serif;letter-spacing:-.02em;color:var(--mute);white-space:nowrap}
+#nn.gu{font-family:"Noto Sans Gujarati",sans-serif;font-weight:700}
+#oc{font:400 15px Michroma,sans-serif;color:var(--mute)}
+.side{display:grid;gap:8px}
+.row1{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
+h1{font-size:17px;font-weight:700;margin:0;letter-spacing:-.01em}
+#hz{font:400 14px Michroma,sans-serif;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
+.meter{position:relative;height:30px;border-radius:6px;background:linear-gradient(90deg,#3a1513,#2a2412 35%,#0f2a19 45%,#0f2a19 55%,#2a2412 65%,#3a1513);overflow:hidden}
+.meter i{position:absolute;top:0;bottom:0;width:1px;background:#ffffff30}
+.meter i.c{background:#ffffff80;width:2px;margin-left:-1px}
+#nd{position:absolute;top:3px;bottom:3px;width:6px;margin-left:-3px;border-radius:3px;background:var(--mute);left:50%;transition:left .08s linear,background .15s;opacity:.35}
+.row2{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
+#cv{font:400 14px Michroma,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#ss{font-weight:600}
+.stage{flex:1;position:relative;min-height:0;background:#000}
+.stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.tag{position:absolute;right:12px;top:10px;font-size:13px;color:#cfd3da;background:#000a;border:1px solid #ffffff25;border-radius:20px;padding:3px 10px;pointer-events:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-left,0px));background:var(--panel);border-top:1px solid var(--line)}
+button,select{font:600 15px "Noto Sans Gujarati",system-ui,sans-serif;color:var(--ink);background:var(--btn);border:1px solid #33363d;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+button:hover,select:hover{border-color:#5a5f69}
+button:focus-visible,select:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
+button:active{transform:translateY(1px)}
+button.pri{background:#e8f0ff;color:#08090b;border-color:#e8f0ff}
+button.pri.on{background:var(--bad);border-color:var(--bad);color:#fff}
+.grp{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;white-space:nowrap}
+.grp button{min-width:44px;padding:0}
+.grp b{font:400 14px Michroma,sans-serif;color:var(--ink);min-width:3.2em;text-align:center}
+#msg{flex-basis:100%;margin:0;font-size:13px;color:var(--amb)}
+#msg:empty{display:none}
+@media(max-width:600px){.top{gap:6px 14px}.ctl{gap:6px}button,select{font-size:14px;padding:0 10px}.grp{font-size:13px}}
+</style>
+
+<header class="top">
+  <div class="note"><span id="nn">–</span><span id="oc"></span></div>
+  <div class="side">
+    <div class="row1"><h1>સૂર લેબ</h1><span id="hz">— Hz</span></div>
+    <div class="meter" id="meter"><span id="nd"></span></div>
+    <div class="row2"><span id="cv">0 સેન્ટ</span><span id="ss">અવાજની રાહ</span></div>
+  </div>
+</header>
+
+<main class="stage" id="stage">
+  <canvas id="sp"></canvas>
+  <canvas id="ov"></canvas>
+  <span class="tag" id="tag">નમૂનો ચાલે છે</span>
+</main>
+
+<nav class="ctl">
+  <button id="mic" class="pri">માઇક ચાલુ કરો</button>
+  <button id="demo">નમૂનો</button>
+  <div class="grp">A4 <button id="am" aria-label="ઓછું">−</button><b id="av">440</b><button id="ap" aria-label="વધારે">+</button></div>
+  <button id="nt">સા રે ગ</button>
+  <label class="grp" id="saw" hidden>સા = <select id="sa"></select></label>
+  <div class="grp">ઝડપ <button id="spd">2×</button></div>
+  <p id="msg" role="status"></p>
+</nav>
+
+<script>
+{
+const NOTES=['C','C#','D','D#','E','F','F#','G','G#','A','A#','B'];
+const IND=['સા','કો રે','રે','કો ગ','ગ','મ','તી મ','પ','કો ધ','ધ','કો નિ','નિ'];
+const hsl=(h,s,l)=>{const k=n=>(n+h/30)%12,a=s*Math.min(l,1-l),f=n=>l-a*Math.max(-1,Math.min(k(n)-3,9-k(n),1));return[f(0)*255,f(8)*255,f(4)*255]};
+const HUE=NOTES.map((_,i)=>(90+i*30)%360);
+const RGB=HUE.map(h=>hsl(h,1,.56));
+const css=i=>`hsl(${HUE[i]} 100% 64%)`;
+const st={a4:440,ind:false,sa:0,speed:2,mode:'demo',active:-1};
+const $=id=>document.getElementById(id);
+const sp=$('sp'),ov=$('ov'),stage=$('stage');
+const sx=sp.getContext('2d',{willReadFrequently:false}),ox=ov.getContext('2d');
+let W=0,H=0,dpr=1,rowH=1,rowPc=null,E=null,tmp=document.createElement('canvas');
+
+function size(){
+  dpr=Math.min(2,window.devicePixelRatio||1);
+  const r=stage.getBoundingClientRect();
+  const nw=Math.max(1,Math.round(r.width*dpr)),nh=Math.max(1,Math.round(r.height*dpr));
+  if(nw===W&&nh===H)return false;
+  const had=W>0;
+  if(had){tmp.width=W;tmp.height=H;tmp.getContext('2d').drawImage(sp,0,0)}
+  W=sp.width=ov.width=nw;H=sp.height=ov.height=nh;
+  sx.fillStyle='#000';sx.fillRect(0,0,W,H);
+  if(had)sx.drawImage(tmp,0,0,tmp.width,tmp.height,W-tmp.width*H/tmp.height,0,tmp.width*H/tmp.height,H);
+  rowH=H/12;rowPc=new Uint8Array(H);E=new Float32Array(H);
+  for(let y=0;y<H;y++){const v=Math.round((H-y-.5)/rowH-.5);rowPc[y]=((v%12)+12)%12}
+  drawOverlay();
+  return !had;
+}
+
+function drawOverlay(){
+  ox.clearRect(0,0,W,H);
+  const fs=Math.max(13*dpr,Math.min(28*dpr,rowH*.5));
+  ox.font=st.ind?`700 ${fs}px "Noto Sans Gujarati",sans-serif`:`400 ${fs}px Michroma,sans-serif`;
+  ox.textBaseline='middle';
+  const lab=i=>st.ind?IND[(i-st.sa+12)%12]:NOTES[i];
+  let lw=0;for(let i=0;i<12;i++)lw=Math.max(lw,ox.measureText(lab(i)).width);
+  const x0=10*dpr,lx=x0+lw+10*dpr;
+  for(let i=0;i<12;i++){
+    const y=Math.round(H-(i+.5)*rowH)+.5;
+    const on=i===st.active;
+    ox.strokeStyle=on?css(i):'rgba(175,180,190,.42)';ox.lineWidth=(on?1.6:1)*dpr;
+    ox.beginPath();ox.moveTo(lx,y);ox.lineTo(W,y);ox.stroke();
+    ox.lineWidth=4*dpr;ox.strokeStyle='#000';ox.strokeText(lab(i),x0,y);
+    ox.fillStyle=on?css(i):'#dfe2e8';ox.fillText(lab(i),x0,y);
+  }
+}
+
+/* one new strip of the spectrogram, built from peaks {pos: semitones above C, e: power} */
+function pushColumn(peaks,ref){
+  E.fill(0);
+  const sig=rowH*.06+1.2*dpr;
+  const blob=(y0,s,e)=>{const a=Math.max(0,Math.floor(y0-3*s)),b=Math.min(H-1,Math.ceil(y0+3*s));for(let y=a;y<=b;y++){const d=(y-y0)/s;E[y]+=e*Math.exp(-.5*d*d)}};
+  for(const p of peaks){
+    let pc=((p.pos%12)+12)%12;if(pc>=11.5)pc-=12;
+    const y0=H-(pc+.5)*rowH;
+    blob(y0,sig*(.7+.7*Math.random()),p.e);
+    if(Math.random()<.4)blob(y0+(Math.random()-.5)*rowH*.7,sig*.5,p.e*.18);
+  }
+  const cw=Math.max(1,Math.round(st.speed*dpr));
+  sx.globalCompositeOperation='copy';sx.drawImage(sp,-cw,0);sx.globalCompositeOperation='source-over';
+  const img=sx.createImageData(cw,H),px=img.data;
+  for(let y=0;y<H;y++){
+    let a=E[y]/ref;a=a>0?Math.pow(Math.min(a,1.5),.55):0;
+    const c=RGB[rowPc[y]];
+    for(let x=0;x<cw;x++){
+      const o=(y*cw+x)*4;
+      let j=a*(.7+.6*Math.random());if(j>1)j=1;
+      const w=j>.78?(j-.78)*1.6:0;
+      px[o]=(c[0]*(1-w)+255*w)*j;px[o+1]=(c[1]*(1-w)+255*w)*j;px[o+2]=(c[2]*(1-w)+255*w)*j;px[o+3]=255;
+    }
+  }
+  sx.putImageData(img,W-cw,0);
+}
+
+/* readout */
+const nn=$('nn'),oc=$('oc'),hz=$('hz'),cv=$('cv'),ss=$('ss'),nd=$('nd');
+let disp=null;
+function show(r){
+  if(!r){disp=null;nn.textContent='–';nn.style.color='';oc.textContent='';hz.textContent='— Hz';cv.textContent='0 સેન્ટ';ss.textContent='અવાજની રાહ';ss.style.color='';nd.style.opacity=.35;nd.style.left='50%';nd.style.background='';setActive(-1);return}
+  /* steady numbers: smooth the cents while the same note holds */
+  disp=disp&&disp.midi===r.midi?{midi:r.midi,cents:disp.cents*.6+r.cents*.4}:{midi:r.midi,cents:r.cents};
+  const pc=((r.midi%12)+12)%12,c=Math.round(disp.cents);
+  nn.classList.toggle('gu',st.ind);
+  nn.textContent=st.ind?IND[(pc-st.sa+12)%12]:NOTES[pc];
+  nn.style.color=css(pc);
+  oc.textContent=st.ind?NOTES[pc]+(Math.floor(r.midi/12)-1):String(Math.floor(r.midi/12)-1);
+  hz.textContent=r.hz.toFixed(1)+' Hz';
+  cv.textContent=(c>0?'+':'')+c+' સેન્ટ';
+  const ac=Math.abs(c),col=ac<=5?'var(--ok)':ac<=15?'var(--amb)':'var(--bad)';
+  ss.textContent=ac<=5?'બરાબર':c>0?'ઊંચો, ઢીલો કરો':'નીચો, ખેંચો';ss.style.color=col;
+  nd.style.left=(50+Math.max(-50,Math.min(50,c)))+'%';nd.style.background=col;nd.style.opacity=1;
+  setActive(pc);
+}
+function setActive(pc){if(pc!==st.active){st.active=pc;drawOverlay()}}
+{const m=$('meter');for(let k=-50;k<=50;k+=10){const i=document.createElement('i');if(!k)i.className='c';i.style.left=(50+k)+'%';m.appendChild(i)}}
+
+/* demo: a guitar being tuned string by string, then a short phrase */
+const MEL=[[40,-24,80],[40,-9,55],[40,-1,90],[0,0,18],[45,16,70],[45,2,85],[0,0,16],[50,0,90],[0,0,14],[55,-32,60],[55,-12,50],[55,-2,85],[0,0,16],[59,4,85],[0,0,14],[64,0,100],[0,0,26],[57,0,36],[59,0,36],[60,0,52],[62,0,36],[64,0,70],[0,0,30]];
+const dm={i:0,f:0,t:0};
+function demoStep(){
+  dm.f++;dm.t++;
+  if(dm.f>MEL[dm.i][2]){dm.f=0;dm.i=(dm.i+1)%MEL.length}
+  const [mi,c0]=MEL[dm.i],peaks=[];let r=null;
+  if(mi){
+    const fresh=dm.i>0&&MEL[dm.i-1][0]===mi;
+    const env=(fresh?1:Math.min(1,dm.f/3))*Math.exp(-dm.f/170);
+    const cents=c0+2.4*Math.sin(dm.t*.21)+(Math.random()-.5)*2;
+    const pos=mi-60+cents/100;
+    for(const [h,w] of [[0,1],[12,.7],[19.02,.42],[24,.28],[27.86,.18],[31.02,.12]])peaks.push({pos:pos+h,e:env*w*(.85+.3*Math.random())});
+    r={midi:mi,cents,hz:st.a4*Math.pow(2,(mi-69+cents/100)/12)};
+  }
+  for(let k=0;k<6;k++)peaks.push({pos:Math.random()*12,e:.025*Math.random()});
+  pushColumn(peaks,1);
+  return r;
+}
+
+/* live microphone */
+let ac=null,an=null,stream=null,fbuf=null,tbuf=null,ref=1e-7,fr=0,hist=[],lastSeen=0,lastF=0,lastFt=0,wl=null;
+const NOMIC='માઇક ખોલી શકાયો નહીં. બ્રાઉઝરમાં માઇકની મંજૂરી આપો અને ફરી દબાવો.';
+function startMic(){
+  $('msg').textContent='';
+  if(!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){$('msg').textContent=NOMIC;return}
+  /* the audio engine is made inside the click itself, so iPhone Safari lets it run */
+  const AC=window.AudioContext||window.webkitAudioContext,ctx=new AC();
+  ctx.resume().catch(()=>{});
+  $('mic').disabled=true;
+  navigator.mediaDevices.getUserMedia({audio:{echoCancellation:false,noiseSuppression:false,autoGainControl:false}}).then(s=>{
+    stream=s;ac=ctx;
+    const src=ac.createMediaStreamSource(stream);
+    an=ac.createAnalyser();an.fftSize=8192;an.smoothingTimeConstant=0;src.connect(an);
+    fbuf=new Float32Array(an.frequencyBinCount);tbuf=new Float32Array(2048);
+    st.mode='mic';ref=1e-7;hist=[];lastF=0;setUi();
+    if(navigator.wakeLock)navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{});
+  }).catch(()=>{ctx.close().catch(()=>{});$('msg').textContent=NOMIC}).finally(()=>{$('mic').disabled=false});
+}
+function stopMic(){if(stream)stream.getTracks().forEach(t=>t.stop());if(ac)ac.close().catch(()=>{});if(wl){wl.release().catch(()=>{});wl=null}ac=an=stream=null;st.mode='demo';setUi();show(null)}
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&st.mode==='mic'&&navigator.wakeLock&&!wl)navigator.wakeLock.request('screen').then(l=>{wl=l}).catch(()=>{});if(document.hidden)wl=null});
+
+function yin(buf,sr){
+  let rms=0;for(let i=0;i<buf.length;i++)rms+=buf[i]*buf[i];
+  if(Math.sqrt(rms/buf.length)<.006)return 0;
+  const n=1024,maxT=Math.min(buf.length-n,Math.floor(sr/55)),minT=Math.floor(sr/1400),d=new Float32Array(maxT+1);
+  let run=0;
+  for(let t=1;t<=maxT;t++){let s=0;for(let j=0;j<n;j++){const v=buf[j]-buf[j+t];s+=v*v}run+=s;d[t]=run?s*t/run:1}
+  let t=minT;
+  for(;t<maxT;t++)if(d[t]<.13){while(t+1<maxT&&d[t+1]<d[t])t++;break}
+  if(t>=maxT)return 0;
+  const a=d[t-1],b=d[t],c=d[t+1],den=a-2*b+c,sh=den?.5*(a-c)/den:0;
+  return sr/(t+sh);
+}
+
+function liveStep(){
+  const sr=ac.sampleRate,N=an.fftSize;
+  an.getFloatFrequencyData(fbuf);
+  const C4=st.a4*Math.pow(2,-9/12),kmin=Math.max(2,Math.ceil(45*N/sr)),kmax=Math.min(fbuf.length-2,Math.floor(4500*N/sr));
+  let peaks=[],mx=0;
+  for(let k=kmin;k<=kmax;k++){
+    const b=fbuf[k];
+    if(b>-105&&b>fbuf[k-1]&&b>=fbuf[k+1]){
+      const a=fbuf[k-1],c=fbuf[k+1],den=a-2*b+c;let dl=den?.5*(a-c)/den:0;if(!isFinite(dl)||Math.abs(dl)>1)dl=0;
+      const e=Math.pow(10,(b-.25*(a-c)*dl)/10);
+      peaks.push({pos:12*Math.log2((k+dl)*sr/N/C4),e});if(e>mx)mx=e;
+    }
+  }
+  peaks.sort((p,q)=>q.e-p.e);peaks=peaks.slice(0,28).filter(p=>p.e>mx*1e-3);
+  ref=Math.max(ref*.996,mx,1e-7);
+  const now=performance.now();
+  /* the detected fundamental is drawn as its own sharp trace: low strings fall between FFT bins */
+  if(lastF&&now-lastFt<120)peaks.push({pos:12*Math.log2(lastF/C4),e:Math.max(mx,ref*.5)});
+  pushColumn(peaks,ref);
+  if(++fr%2)return undefined;
+  an.getFloatTimeDomainData(tbuf);
+  const f=yin(tbuf,sr);
+  if(f>40&&f<1500){
+    lastF=f;lastFt=now;
+    hist.push(69+12*Math.log2(f/st.a4));if(hist.length>5)hist.shift();
+    const m=[...hist].sort((x,y)=>x-y)[hist.length>>1],mi=Math.round(m);
+    lastSeen=now;return{midi:mi,cents:(m-mi)*100,hz:st.a4*Math.pow(2,(m-69)/12)};
+  }
+  if(now-lastSeen>350){hist=[];lastF=0;return null}
+  return undefined;
+}
+
+function setUi(){
+  const on=st.mode==='mic';
+  $('mic').textContent=on?'માઇક બંધ કરો':'માઇક ચાલુ કરો';$('mic').classList.toggle('on',on);
+  $('tag').textContent=on?'માઇક ચાલુ':'નમૂનો ચાલે છે';
+  $('demo').hidden=on;
+}
+
+/* steps run 60 times a second whatever the screen's refresh rate (120 Hz phones scroll the same) */
+let lastT=0,accT=0;
+function loop(t){
+  requestAnimationFrame(loop);
+  if(size()){for(let i=0;i<W/Math.max(1,Math.round(st.speed*dpr));i++)demoStep()}
+  accT+=lastT?Math.min(100,t-lastT):16.7;lastT=t;
+  let r,n=0;
+  while(accT>=16.6&&n<4){accT-=16.6;n++;const x=st.mode==='mic'&&an?liveStep():demoStep();if(x!==undefined)r=x}
+  if(r!==undefined)show(r);
+}
+
+/* controls */
+$('mic').onclick=()=>st.mode==='mic'?stopMic():startMic();
+$('demo').onclick=()=>{dm.i=0;dm.f=0};
+/* settings are remembered on this device */
+const save=()=>{try{localStorage.setItem('surlab',JSON.stringify({a4:st.a4,ind:st.ind,sa:st.sa,speed:st.speed}))}catch(e){}};
+const paint=()=>{$('av').textContent=st.a4;$('nt').textContent=st.ind?'C D E':'સા રે ગ';$('saw').hidden=!st.ind;$('sa').value=st.sa;$('spd').textContent=st.speed+'×';drawOverlay()};
+const setA4=v=>{st.a4=Math.max(415,Math.min(466,v));paint();save()};
+$('am').onclick=()=>setA4(st.a4-1);$('ap').onclick=()=>setA4(st.a4+1);
+$('nt').onclick=()=>{st.ind=!st.ind;paint();save()};
+$('sa').innerHTML=NOTES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
+$('sa').onchange=e=>{st.sa=+e.target.value;paint();save()};
+const SP=[1,2,3];$('spd').onclick=()=>{st.speed=SP[(SP.indexOf(st.speed)+1)%3];paint();save()};
+try{const s=JSON.parse(localStorage.getItem('surlab')||'{}');
+  if(s.a4>=415&&s.a4<=466)st.a4=Math.round(s.a4);if(typeof s.ind==='boolean')st.ind=s.ind;
+  if(s.sa>=0&&s.sa<12)st.sa=s.sa|0;if(SP.includes(s.speed))st.speed=s.speed}catch(e){}
+paint();
+if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawOverlay);
+requestAnimationFrame(loop);
+}
+</script>
+
+</body>
+</html>
