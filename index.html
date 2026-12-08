@@ -3,7 +3,14 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#0e0f12">
+<meta name="theme-color" content="#0b0c0e">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="સૂર લેબ">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="icon-180.png">
+<link rel="manifest" href="manifest.webmanifest">
 </head>
 <body>
 <title>સૂર લેબ ટ્યુનર</title>
@@ -13,73 +20,91 @@
 <style>
 /* VOICE everyday tool: a musician's instrument display
    IDEA PitchLab's chromatic spectrogram: one octave folded into 12 note lanes, sound glows on its lane as it scrolls
-   PICTURE the scrolling note-lane spectrogram filling the screen
+   PICTURE the scrolling note-lane spectrogram, nearly the whole screen
    COLOUR black ground, grey lane rules, one hue per note around the colour wheel, green when in tune
    TYPE Michroma for note letters and figures + Noto Sans Gujarati
-   LAYOUT readout strip on top, spectrogram fills the middle, control bar at the bottom; same order on phone */
-:root{color-scheme:dark;--bg:#030304;--panel:#0e0f12;--line:#26282d;--ink:#eceef2;--mute:#9ba1ab;--ok:#3ee07a;--amb:#ffb02e;--bad:#ff4f43;--btn:#1b1d22}
+   LAYOUT phone upright: slim readout on top, lanes, slim buttons at the bottom; phone sideways: readout and buttons share one slim top strip */
+:root{color-scheme:dark;--panel:#0b0c0e;--line:#1f2125;--ink:#eceef2;--mute:#9ba1ab;--ok:#3ee07a;--amb:#ffb02e;--bad:#ff4f43;--btn:#1b1d22}
 html,body{height:100%;margin:0}
 [hidden]{display:none!important}
 *{box-sizing:border-box;min-width:0}
-body{background:var(--bg);color:var(--ink);font:16px/1.4 "Noto Sans Gujarati",system-ui,sans-serif;display:flex;flex-direction:column;overflow:hidden}
-.top{display:grid;grid-template-columns:auto 1fr;gap:6px 22px;align-items:center;padding:calc(env(safe-area-inset-top,0px) + 12px) max(16px,env(safe-area-inset-right,0px)) 12px max(16px,env(safe-area-inset-left,0px));background:var(--panel);border-bottom:1px solid var(--line)}
-.note{display:flex;align-items:baseline;gap:6px;min-width:4.6em}
-#nn{font:400 clamp(34px,6vw,52px)/1 Michroma,"Noto Sans Gujarati",sans-serif;letter-spacing:-.02em;color:var(--mute);white-space:nowrap}
-#nn.gu{font-family:"Noto Sans Gujarati",sans-serif;font-weight:700}
-#oc{font:400 15px Michroma,sans-serif;color:var(--mute)}
-.side{display:grid;gap:8px}
-.row1{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap}
-h1{font-size:17px;font-weight:700;margin:0;letter-spacing:-.01em}
-#hz{font:400 14px Michroma,sans-serif;color:var(--mute);white-space:nowrap;font-variant-numeric:tabular-nums}
-.meter{position:relative;height:30px;border-radius:6px;background:linear-gradient(90deg,#3a1513,#2a2412 35%,#0f2a19 45%,#0f2a19 55%,#2a2412 65%,#3a1513);overflow:hidden}
+body{background:#000;color:var(--ink);font:16px/1.4 "Noto Sans Gujarati",system-ui,sans-serif;display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"hud" "stage" "ctl";overflow:hidden}
+.hud{grid-area:hud;display:flex;align-items:center;gap:12px;padding:calc(env(safe-area-inset-top,0px) + 8px) max(12px,env(safe-area-inset-right,0px)) 8px max(12px,env(safe-area-inset-left,0px));background:var(--panel);border-bottom:1px solid var(--line)}
+.note{display:flex;align-items:baseline;gap:3px;min-width:3.3em}
+#nn{font:400 34px/1 Michroma,"Noto Sans Gujarati",sans-serif;letter-spacing:-.02em;color:var(--mute);white-space:nowrap}
+#nn.gu{font-family:"Noto Sans Gujarati",sans-serif;font-weight:700;font-size:30px}
+#oc{font:400 12px Michroma,sans-serif;color:var(--mute);white-space:nowrap}
+.mid{flex:1;display:grid;gap:4px}
+.meter{position:relative;height:20px;border-radius:5px;background:linear-gradient(90deg,#3a1513,#2a2412 35%,#0f2a19 45%,#0f2a19 55%,#2a2412 65%,#3a1513);overflow:hidden}
 .meter i{position:absolute;top:0;bottom:0;width:1px;background:#ffffff30}
 .meter i.c{background:#ffffff80;width:2px;margin-left:-1px}
-#nd{position:absolute;top:3px;bottom:3px;width:6px;margin-left:-3px;border-radius:3px;background:var(--mute);left:50%;transition:left .08s linear,background .15s;opacity:.35}
-.row2{display:flex;justify-content:space-between;font-size:14px;color:var(--mute)}
-#cv{font:400 14px Michroma,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
-#ss{font-weight:600}
-.stage{flex:1;position:relative;min-height:0;background:#000}
+#nd{position:absolute;top:2px;bottom:2px;width:6px;margin-left:-3px;border-radius:3px;background:var(--mute);left:50%;transition:left .08s linear,background .15s;opacity:.35}
+.row2{display:flex;justify-content:space-between;align-items:baseline;gap:8px;font-size:13px;color:var(--mute)}
+#cv{font:400 12px Michroma,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap}
+#hz{font:400 11px Michroma,sans-serif;font-variant-numeric:tabular-nums;white-space:nowrap;opacity:.8}
+#ss{font-weight:600;white-space:nowrap}
+.tag{font-size:12px;color:#cfd3da;border:1px solid #ffffff30;border-radius:20px;padding:2px 9px;white-space:nowrap}
+.stage{grid-area:stage;position:relative;min-height:0;background:#000;margin-left:env(safe-area-inset-left,0px);margin-right:env(safe-area-inset-right,0px)}
 .stage canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
-.tag{position:absolute;right:12px;top:10px;font-size:13px;color:#cfd3da;background:#000a;border:1px solid #ffffff25;border-radius:20px;padding:3px 10px;pointer-events:none}
-.ctl{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(16px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 10px) max(16px,env(safe-area-inset-left,0px));background:var(--panel);border-top:1px solid var(--line)}
-button,select{font:600 15px "Noto Sans Gujarati",system-ui,sans-serif;color:var(--ink);background:var(--btn);border:1px solid #33363d;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer}
+.ctl{grid-area:ctl;display:flex;gap:8px;align-items:center;justify-content:flex-end;padding:8px max(12px,env(safe-area-inset-right,0px)) calc(env(safe-area-inset-bottom,0px) + 8px) max(12px,env(safe-area-inset-left,0px));background:var(--panel);border-top:1px solid var(--line)}
+.logo{width:38px;height:38px;margin-right:auto;border-radius:9px;flex:none}
+button,select{font:600 15px "Noto Sans Gujarati",system-ui,sans-serif;color:var(--ink);background:var(--btn);border:1px solid #33363d;border-radius:10px;min-height:44px;padding:0 14px;cursor:pointer;white-space:nowrap}
 button:hover,select:hover{border-color:#5a5f69}
 button:focus-visible,select:focus-visible{outline:2px solid #8ab4ff;outline-offset:2px}
 button:active{transform:translateY(1px)}
 button.pri{background:#e8f0ff;color:#08090b;border-color:#e8f0ff}
 button.pri.on{background:var(--bad);border-color:var(--bad);color:#fff}
-.grp{display:flex;align-items:center;gap:6px;color:var(--mute);font-size:14px;white-space:nowrap}
+button[aria-expanded=true]{border-color:#8ab4ff}
+.sheet{position:fixed;z-index:5;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 70px);width:min(400px,calc(100% - 24px));background:#15171bf5;border:1px solid #33363d;border-radius:14px;padding:12px 14px;display:grid;gap:10px;box-shadow:0 10px 30px #0008}
+.sheet .r{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--mute);font-size:14px}
+.grp{display:flex;align-items:center;gap:6px}
 .grp button{min-width:44px;padding:0}
 .grp b{font:400 14px Michroma,sans-serif;color:var(--ink);min-width:3.2em;text-align:center}
-#msg{flex-basis:100%;margin:0;font-size:13px;color:var(--amb)}
+#msg{position:absolute;z-index:4;left:50%;bottom:12px;transform:translateX(-50%);width:max-content;max-width:calc(100% - 24px);margin:0;background:#000d;border:1px solid #ffb02e66;border-radius:10px;padding:8px 12px;font-size:13px;color:var(--amb)}
 #msg:empty{display:none}
-@media(max-width:600px){.top{gap:6px 14px}.ctl{gap:6px}button,select{font-size:14px;padding:0 10px}.grp{font-size:13px}}
+@media(orientation:landscape) and (max-height:600px){
+body{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1fr);grid-template-areas:"hud ctl" "stage stage"}
+.hud{padding-block:calc(env(safe-area-inset-top,0px) + 5px) 5px;padding-right:8px}
+.ctl{border-top:0;border-bottom:1px solid var(--line);padding:calc(env(safe-area-inset-top,0px) + 5px) max(12px,env(safe-area-inset-right,0px)) 5px 4px}
+#nn{font-size:28px}
+.logo{width:32px;height:32px;margin-right:4px}
+.meter{height:16px}
+button,select{min-height:40px;font-size:14px;padding:0 12px}
+.sheet{top:calc(env(safe-area-inset-top,0px) + 58px);bottom:auto;left:auto;right:max(12px,env(safe-area-inset-right,0px));transform:none;width:min(360px,calc(100% - 24px))}
+}
+@media(max-width:380px){.tag{display:none}button{padding:0 11px}}
 </style>
 
-<header class="top">
+<header class="hud">
   <div class="note"><span id="nn">–</span><span id="oc"></span></div>
-  <div class="side">
-    <div class="row1"><h1>સૂર લેબ</h1><span id="hz">— Hz</span></div>
+  <div class="mid">
     <div class="meter" id="meter"><span id="nd"></span></div>
-    <div class="row2"><span id="cv">0 સેન્ટ</span><span id="ss">અવાજની રાહ</span></div>
+    <div class="row2"><span id="cv">0 સેન્ટ</span><span id="hz">— Hz</span><span id="ss">અવાજની રાહ</span></div>
   </div>
+  <span class="tag" id="tag">નમૂનો</span>
 </header>
 
 <main class="stage" id="stage">
   <canvas id="sp"></canvas>
   <canvas id="ov"></canvas>
-  <span class="tag" id="tag">નમૂનો ચાલે છે</span>
+  <p id="msg" role="status"></p>
 </main>
 
 <nav class="ctl">
+  <img class="logo" alt="સૂર લેબ" src="icon.svg">
   <button id="mic" class="pri">માઇક ચાલુ કરો</button>
-  <button id="demo">નમૂનો</button>
-  <div class="grp">A4 <button id="am" aria-label="ઓછું">−</button><b id="av">440</b><button id="ap" aria-label="વધારે">+</button></div>
-  <button id="nt">સા રે ગ</button>
-  <label class="grp" id="saw" hidden>સા = <select id="sa"></select></label>
-  <div class="grp">ઝડપ <button id="spd">2×</button></div>
-  <p id="msg" role="status"></p>
+  <button id="set" aria-expanded="false" aria-controls="sheet">સેટિંગ</button>
+  <button id="fs">આખી સ્ક્રીન</button>
 </nav>
+
+<div class="sheet" id="sheet" hidden>
+  <div class="r">A4 (Hz)<span class="grp"><button id="am" aria-label="ઓછું">−</button><b id="av">440</b><button id="ap" aria-label="વધારે">+</button></span></div>
+  <div class="r">સૂરનાં નામ<button id="nt">સા રે ગ</button></div>
+  <label class="r" id="saw" hidden>સા કયો સૂર<select id="sa"></select></label>
+  <div class="r">લહેરની ઝડપ<button id="spd">2×</button></div>
+  <div class="r">નમૂનો ફરીથી<button id="demo">ચલાવો</button></div>
+  <button id="shx">બંધ કરો</button>
+</div>
 
 <script>
 {
@@ -268,8 +293,8 @@ function liveStep(){
 function setUi(){
   const on=st.mode==='mic';
   $('mic').textContent=on?'માઇક બંધ કરો':'માઇક ચાલુ કરો';$('mic').classList.toggle('on',on);
-  $('tag').textContent=on?'માઇક ચાલુ':'નમૂનો ચાલે છે';
-  $('demo').hidden=on;
+  $('tag').hidden=on;
+  $('demo').disabled=on;
 }
 
 /* steps run 60 times a second whatever the screen's refresh rate (120 Hz phones scroll the same) */
@@ -286,6 +311,20 @@ function loop(t){
 /* controls */
 $('mic').onclick=()=>st.mode==='mic'?stopMic():startMic();
 $('demo').onclick=()=>{dm.i=0;dm.f=0};
+/* settings sheet and full screen */
+const sheet=$('sheet'),setb=$('set');
+const openSheet=v=>{sheet.hidden=!v;setb.setAttribute('aria-expanded',String(v))};
+setb.onclick=()=>openSheet(sheet.hidden);$('shx').onclick=()=>openSheet(false);
+document.addEventListener('keydown',e=>{if(e.key==='Escape')openSheet(false)});
+stage.addEventListener('pointerdown',()=>openSheet(false));
+const de=document.documentElement,reqFs=de.requestFullscreen||de.webkitRequestFullscreen;
+if(!reqFs)$('fs').hidden=true;
+const fsDone=()=>{$('fs').textContent=(document.fullscreenElement||document.webkitFullscreenElement)?'નાની સ્ક્રીન':'આખી સ્ક્રીન'};
+$('fs').onclick=()=>{
+  if(document.fullscreenElement||document.webkitFullscreenElement){(document.exitFullscreen||document.webkitExitFullscreen).call(document)}
+  else{try{const p=reqFs.call(de);if(p&&p.catch)p.catch(()=>{})}catch(e){}}
+};
+document.addEventListener('fullscreenchange',fsDone);document.addEventListener('webkitfullscreenchange',fsDone);
 /* settings are remembered on this device */
 const save=()=>{try{localStorage.setItem('surlab',JSON.stringify({a4:st.a4,ind:st.ind,sa:st.sa,speed:st.speed}))}catch(e){}};
 const paint=()=>{$('av').textContent=st.a4;$('nt').textContent=st.ind?'C D E':'સા રે ગ';$('saw').hidden=!st.ind;$('sa').value=st.sa;$('spd').textContent=st.speed+'×';drawOverlay()};
