@@ -72,7 +72,8 @@ body{grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto minmax(0,1
 button,select{min-height:40px;font-size:14px;padding:0 12px}
 .sheet{top:calc(env(safe-area-inset-top,0px) + 58px);bottom:auto;left:auto;right:max(12px,env(safe-area-inset-right,0px));transform:none;width:min(360px,calc(100% - 24px))}
 }
-@media(max-width:380px){.tag{display:none}button{padding:0 11px}}
+@media(max-width:380px){button{padding:0 11px}}
+@media(max-width:400px){#hz{display:none}}
 </style>
 
 <header class="hud">
@@ -99,8 +100,8 @@ button,select{min-height:40px;font-size:14px;padding:0 12px}
 
 <div class="sheet" id="sheet" hidden>
   <div class="r">A4 (Hz)<span class="grp"><button id="am" aria-label="ઓછું">−</button><b id="av">440</b><button id="ap" aria-label="વધારે">+</button></span></div>
+  <label class="r">સ્કેલ (સા)<select id="sa"></select></label>
   <div class="r">સૂરનાં નામ<button id="nt">સા રે ગ</button></div>
-  <label class="r" id="saw" hidden>સા કયો સૂર<select id="sa"></select></label>
   <div class="r">લહેરની ઝડપ<button id="spd">2×</button></div>
   <div class="r">નમૂનો ફરીથી<button id="demo">ચલાવો</button></div>
   <button id="shx">બંધ કરો</button>
@@ -131,26 +132,28 @@ function size(){
   sx.fillStyle='#000';sx.fillRect(0,0,W,H);
   if(had)sx.drawImage(tmp,0,0,tmp.width,tmp.height,W-tmp.width*H/tmp.height,0,tmp.width*H/tmp.height,H);
   rowH=H/12;rowPc=new Uint8Array(H);E=new Float32Array(H);
-  for(let y=0;y<H;y++){const v=Math.round((H-y-.5)/rowH-.5);rowPc[y]=((v%12)+12)%12}
+  setLanes();
   drawOverlay();
   return !had;
 }
 
+/* lane i (from the bottom) holds note (Sa + i): the chosen scale's Sa is always the bottom lane */
+function setLanes(){for(let y=0;y<H;y++){const v=Math.round((H-y-.5)/rowH-.5);rowPc[y]=(((v+st.sa)%12)+12)%12}}
 function drawOverlay(){
   ox.clearRect(0,0,W,H);
   const fs=Math.max(13*dpr,Math.min(28*dpr,rowH*.5));
   ox.font=st.ind?`700 ${fs}px "Noto Sans Gujarati",sans-serif`:`400 ${fs}px Michroma,sans-serif`;
   ox.textBaseline='middle';
-  const lab=i=>st.ind?IND[(i-st.sa+12)%12]:NOTES[i];
+  const lab=i=>st.ind?IND[i]:NOTES[(i+st.sa)%12];
   let lw=0;for(let i=0;i<12;i++)lw=Math.max(lw,ox.measureText(lab(i)).width);
   const x0=10*dpr,lx=x0+lw+10*dpr;
   for(let i=0;i<12;i++){
     const y=Math.round(H-(i+.5)*rowH)+.5;
-    const on=i===st.active;
-    ox.strokeStyle=on?css(i):'rgba(175,180,190,.42)';ox.lineWidth=(on?1.6:1)*dpr;
+    const pc=(i+st.sa)%12,on=pc===st.active;
+    ox.strokeStyle=on?css(pc):i===0?'rgba(200,205,215,.7)':'rgba(175,180,190,.42)';ox.lineWidth=(on?1.6:1)*dpr;
     ox.beginPath();ox.moveTo(lx,y);ox.lineTo(W,y);ox.stroke();
     ox.lineWidth=4*dpr;ox.strokeStyle='#000';ox.strokeText(lab(i),x0,y);
-    ox.fillStyle=on?css(i):'#dfe2e8';ox.fillText(lab(i),x0,y);
+    ox.fillStyle=on?css(pc):'#dfe2e8';ox.fillText(lab(i),x0,y);
   }
 }
 
@@ -160,7 +163,7 @@ function pushColumn(peaks,ref){
   const sig=rowH*.06+1.2*dpr;
   const blob=(y0,s,e)=>{const a=Math.max(0,Math.floor(y0-3*s)),b=Math.min(H-1,Math.ceil(y0+3*s));for(let y=a;y<=b;y++){const d=(y-y0)/s;E[y]+=e*Math.exp(-.5*d*d)}};
   for(const p of peaks){
-    let pc=((p.pos%12)+12)%12;if(pc>=11.5)pc-=12;
+    let pc=(((p.pos-st.sa)%12)+12)%12;if(pc>=11.5)pc-=12;
     const y0=H-(pc+.5)*rowH;
     blob(y0,sig*(.7+.7*Math.random()),p.e);
     if(Math.random()<.4)blob(y0+(Math.random()-.5)*rowH*.7,sig*.5,p.e*.18);
@@ -293,7 +296,7 @@ function liveStep(){
 function setUi(){
   const on=st.mode==='mic';
   $('mic').textContent=on?'માઇક બંધ કરો':'માઇક ચાલુ કરો';$('mic').classList.toggle('on',on);
-  $('tag').hidden=on;
+  showKey();
   $('demo').disabled=on;
 }
 
@@ -327,12 +330,14 @@ $('fs').onclick=()=>{
 document.addEventListener('fullscreenchange',fsDone);document.addEventListener('webkitfullscreenchange',fsDone);
 /* settings are remembered on this device */
 const save=()=>{try{localStorage.setItem('surlab',JSON.stringify({a4:st.a4,ind:st.ind,sa:st.sa,speed:st.speed}))}catch(e){}};
-const paint=()=>{$('av').textContent=st.a4;$('nt').textContent=st.ind?'C D E':'સા રે ગ';$('saw').hidden=!st.ind;$('sa').value=st.sa;$('spd').textContent=st.speed+'×';drawOverlay()};
+const KEY=['સફેદ 1','કાળી 1','સફેદ 2','કાળી 2','સફેદ 3','સફેદ 4','કાળી 3','સફેદ 5','કાળી 4','સફેદ 6','કાળી 5','સફેદ 7'];
+function showKey(){$('tag').textContent='સા '+NOTES[st.sa];$('tag').title=NOTES[st.sa]+' · '+KEY[st.sa]}
+const paint=()=>{$('av').textContent=st.a4;$('nt').textContent=st.ind?'C D E':'સા રે ગ';$('sa').value=st.sa;showKey();$('spd').textContent=st.speed+'×';drawOverlay()};
 const setA4=v=>{st.a4=Math.max(415,Math.min(466,v));paint();save()};
 $('am').onclick=()=>setA4(st.a4-1);$('ap').onclick=()=>setA4(st.a4+1);
 $('nt').onclick=()=>{st.ind=!st.ind;paint();save()};
-$('sa').innerHTML=NOTES.map((n,i)=>`<option value="${i}">${n}</option>`).join('');
-$('sa').onchange=e=>{st.sa=+e.target.value;paint();save()};
+$('sa').innerHTML=NOTES.map((n,i)=>`<option value="${i}">${n} · ${KEY[i]}</option>`).join('');
+$('sa').onchange=e=>{st.sa=+e.target.value;if(W){sx.fillStyle='#000';sx.fillRect(0,0,W,H);setLanes()}paint();save()};
 const SP=[1,2,3];$('spd').onclick=()=>{st.speed=SP[(SP.indexOf(st.speed)+1)%3];paint();save()};
 try{const s=JSON.parse(localStorage.getItem('surlab')||'{}');
   if(s.a4>=415&&s.a4<=466)st.a4=Math.round(s.a4);if(typeof s.ind==='boolean')st.ind=s.ind;
