@@ -403,7 +403,7 @@ const tp={on:false,first:0,speed:'3',vol:.7,next:0,i:0,timer:0,bufs:null,key:'',
 const hzOf=m=>st.a4*Math.pow(2,(m-69)/12);
 /* the four strings: first (પ/મ/નિ below Sa), Sa, Sa, and kharaj Sa an octave down */
 /* the recordings cover Sa from A2 to G#3 */
-function tpStrings(){const sa=45+((st.sa-9+12)%12);return[{m:sa+FIRST[tp.first].d,n:FIRST[tp.first].n},{m:sa,n:'સા'},{m:sa,n:'સા'},{m:sa-12,n:'સા'}]}
+function tpStrings(){let e=null;try{e=TPM&&TPM[tpName()]}catch(_){}const sa=e&&e.sa?Math.round(69+12*Math.log2(e.sa/440)):45+((st.sa-9+12)%12);return[{m:sa+FIRST[tp.first].d,n:FIRST[tp.first].n},{m:sa,n:'સા'},{m:sa,n:'સા'},{m:sa-12,n:'સા'}]}
 /* one plucked string with a jawari bloom: higher overtones swell after the pluck, then everything fades slowly */
 function pluckBuffer(ctx,f,dur){
   const sr=ctx.sampleRate,len=Math.floor(sr*dur),buf=ctx.createBuffer(1,len,sr),out=buf.getChannelData(0);
@@ -428,7 +428,7 @@ function tpBuild(){const ctx=getCtx(),S=tpStrings(),key=S.map(x=>x.m).join()+'|'
   if(tp.key===key&&tp.bufs)return;tp.key=key;
   const cache={};tp.bufs=S.map(x=>cache[x.m]||(cache[x.m]=pluckBuffer(ctx,hzOf(x.m),7)));}
 const SPN={1:'ખૂબ ધીમી',2:'ધીમી',3:'મધ્યમ',4:'ઝડપી',5:'ખૂબ ઝડપી'};
-function tpPeriod(){return{1:9,2:7,3:5.5,4:4.3,5:3.4}[tp.speed]}/* seconds for one round of four strings */
+function tpPeriod(){return{1:7.5,2:6.2,3:5,4:4.2,5:3.6}[tp.speed]}/* seconds for one round of four strings */
 const GAP=[.27,.23,.23,.27];
 function tpSched(){
   if(!tp.on)return;const ctx=ac,T=tpPeriod();
