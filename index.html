@@ -86,6 +86,7 @@ input[type=range]::-moz-range-thumb{width:22px;height:22px;border:0;border-radiu
 .pair{display:flex;align-items:center;justify-content:space-between;gap:8px;min-width:0;white-space:nowrap}
 @media(max-width:430px){#fs{display:none}}
 .hint{margin:0;font-size:12px;color:var(--mute)}
+.spv{font-size:12px;font-weight:600;color:var(--ink);min-width:4.6em;text-align:right}
 #tpb[aria-pressed=true]{border-color:#e8f0ff;color:#fff;background:#2a2d33}
 @media(min-width:900px){
 body.tpon{grid-template-columns:minmax(0,1fr) 300px;grid-template-rows:auto minmax(0,1fr) auto;grid-template-areas:"hud hud" "stage tp" "ctl ctl"}
@@ -145,7 +146,7 @@ body.tpon .hint{display:none}
   </div>
   <div class="cr">
     <div class="pair"><span>પહેલો તાર</span><div class="seg" id="tpf"><button data-v="0">પ</button><button data-v="1">મ</button><button data-v="2">નિ</button></div></div>
-    <div class="pair"><span>ઝડપ</span><div class="seg" id="tps"><button data-v="s">ધીમી</button><button data-v="m">મધ્યમ</button><button data-v="f">ઝડપી</button></div></div>
+    <label class="pair">ઝડપ<input type="range" id="tps" min="1" max="5" step="1" value="3" aria-valuetext="મધ્યમ"><b id="tpsv" class="spv">મધ્યમ</b></label>
     <label class="pair">અવાજ<input type="range" id="tpv" min="0" max="1" step="0.01" value="0.7"></label>
   </div>
   <p class="hint">સૂરની લાઈનના અક્ષર પર ટચ કરો = એ સૂરનો તાનપૂરો. ઇયરફોન વાપરો તો ટ્યુનર ફક્ત તમારો સૂર પકડશે.<br>તાનપૂરાનો અવાજ: sankalp, freesound.org (CC BY 4.0)</p>
@@ -398,7 +399,7 @@ function loop(t){
 
 /* ---------- tanpura ---------- */
 const FIRST=[{n:'પ',d:-5},{n:'મ',d:-7},{n:'નિ',d:-1}];
-const tp={on:false,first:0,speed:'m',vol:.7,next:0,i:0,timer:0,bufs:null,key:'',hit:[-1e9,-1e9,-1e9,-1e9],master:null,src:null,g:null,an:null,cache:{},want:'',rec:true,bands:null,sa2:1};
+const tp={on:false,first:0,speed:'3',vol:.7,next:0,i:0,timer:0,bufs:null,key:'',hit:[-1e9,-1e9,-1e9,-1e9],master:null,src:null,g:null,an:null,cache:{},want:'',rec:true,bands:null,sa2:1};
 const hzOf=m=>st.a4*Math.pow(2,(m-69)/12);
 /* the four strings: first (પ/મ/નિ below Sa), Sa, Sa, and kharaj Sa an octave down */
 /* the recordings cover Sa from A2 to G#3 */
@@ -426,7 +427,8 @@ function pluckBuffer(ctx,f,dur){
 function tpBuild(){const ctx=getCtx(),S=tpStrings(),key=S.map(x=>x.m).join()+'|'+st.a4;
   if(tp.key===key&&tp.bufs)return;tp.key=key;
   const cache={};tp.bufs=S.map(x=>cache[x.m]||(cache[x.m]=pluckBuffer(ctx,hzOf(x.m),7)));}
-function tpPeriod(){return{s:7.5,m:5.5,f:4}[tp.speed]}/* one round of four strings */
+const SPN={1:'ખૂબ ધીમી',2:'ધીમી',3:'મધ્યમ',4:'ઝડપી',5:'ખૂબ ઝડપી'};
+function tpPeriod(){return{1:9,2:7,3:5.5,4:4.3,5:3.4}[tp.speed]}/* seconds for one round of four strings */
 const GAP=[.27,.23,.23,.27];
 function tpSched(){
   if(!tp.on)return;const ctx=ac,T=tpPeriod();
@@ -441,7 +443,8 @@ const FN=['C','Cs','D','Ds','E','F','Fs','G','Gs','A','As','B'],TUN=['pa','ma','
 function tpName(){return TUN[tp.first]+'-'+FN[st.sa]+'-'+tp.speed}
 /* real tanpura recordings (one loop per Sa, first string and speed), fetched once and kept */
 function tpLoad(name){
-  if(!tp.cache[name])tp.cache[name]=fetch('tanpura/'+name+'.m4a').then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()})
+  const get=ext=>fetch('tanpura/'+name+ext).then(r=>{if(!r.ok)throw 0;return r.arrayBuffer()});
+  if(!tp.cache[name])tp.cache[name]=get('.m4a').catch(()=>get('.mp4'))
     .then(b=>new Promise((ok,no)=>getCtx().decodeAudioData(b,ok,no))).catch(e=>{delete tp.cache[name];throw e});
   return tp.cache[name];
 }
@@ -452,11 +455,15 @@ function tpOut(){const ctx=getCtx();
 /* switch to the loop for the current settings, crossfading so the drone never breaks */
 function tpPlay(){
   const name=tpName();tp.want=name;$('msg').textContent='';
-  tpLoad(name).then(buf=>{
+  Promise.all([tpLoad(name),TPMP]).then(([buf,man])=>{
     if(!tp.on||tp.want!==name)return;
     const ctx=ac,src=ctx.createBufferSource(),g=ctx.createGain(),t=ctx.currentTime+.03;
-    src.buffer=buf;src.loop=true;src.connect(g);g.connect(tp.master);
-    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.35);src.start(t);
+    /* loop exactly the recorded music: skip any silence the decoder adds before it, stop where it ends */
+    const d=buf.getChannelData(0);let a=0;while(a<4096&&Math.abs(d[a])<.002)a++;
+    const len=man&&man[name]?man[name].len:buf.duration-a/buf.sampleRate;
+    src.buffer=buf;src.loop=true;src.loopStart=a/buf.sampleRate;src.loopEnd=Math.min(buf.duration,src.loopStart+len);
+    src.connect(g);g.connect(tp.master);
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(1,t+.35);src.start(t,src.loopStart);
     if(tp.src){const o=tp.src,og=tp.g;og.gain.cancelScheduledValues(t);og.gain.setValueAtTime(og.gain.value,t);og.gain.linearRampToValueAtTime(0,t+.35);o.stop(t+.4)}
     tp.src=src;tp.g=g;tp.rec=true;tp.bands=null;
   }).catch(()=>{
@@ -478,7 +485,7 @@ function tpStop(){
 }
 /* the strings light up from the sound itself: the low kharaj Sa is heard clearly once a round,
    and the other three strings follow at their places in the round */
-let TPM=null;fetch('tanpura/tanpura.json').then(r=>r.json()).then(j=>{TPM=j.files}).catch(()=>{});
+let TPM=null;const TPMP=fetch('tanpura/tanpura.json').then(r=>r.json()).then(j=>{TPM=j.files;return TPM}).catch(()=>null);
 function tpListen(){
   if(!tp.an||!tp.rec)return;
   const a=tp.an,sr=ac.sampleRate,N=a.fftSize;if(!tp.fb||tp.fb.length!==a.frequencyBinCount)tp.fb=new Float32Array(a.frequencyBinCount);
@@ -495,7 +502,7 @@ function tpRound(t,R){tp.hit[3]=t;tp.hit[0]=t+R*.166;tp.hit[1]=t+R*.5;tp.hit[2]=
 function tpRetune(){tpLabels();if(!tp.on)return;if(tp.timer){clearInterval(tp.timer);tp.timer=0}tpPlay()}
 function tpLabels(){const S=tpStrings();S.forEach((x,i)=>{const l=$('tl'+i),pc=((x.m%12)+12)%12;l.querySelector('b').textContent=x.n;l.querySelector('i').textContent=NOTES[pc]+(Math.floor(x.m/12)-1);l.style.setProperty('--c',css(pc))});
   $('tpk').textContent='સા '+NOTES[st.sa]+' · '+KEY[st.sa];
-  [...$('tps').children].forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.v===tp.speed)));
+  $('tps').value=tp.speed;$('tpsv').textContent=SPN[tp.speed];$('tps').setAttribute('aria-valuetext',SPN[tp.speed]);
   [...$('tpf').children].forEach(b=>b.setAttribute('aria-pressed',String(+b.dataset.v===tp.first)))}
 function tpShow(v){$('tp').hidden=!v;document.body.classList.toggle('tpon',v);$('tpb').setAttribute('aria-pressed',String(v));if(v)tpLabels()}
 const tcv=$('tcv'),tx=tcv.getContext('2d');
@@ -520,7 +527,8 @@ function setSa(pc){st.sa=pc;if(W){sx.fillStyle='#000';sx.fillRect(0,0,W,H);setLa
 $('tpb').onclick=()=>tp.on?tpStop():tpStart();
 $('tpx').onclick=tpStop;
 [...$('tpf').children].forEach(b=>b.onclick=()=>{tp.first=+b.dataset.v;tpRetune();save()});
-[...$('tps').children].forEach(b=>b.onclick=()=>{tp.speed=b.dataset.v;tpRetune();save()});
+$('tps').oninput=e=>{$('tpsv').textContent=SPN[e.target.value]};
+$('tps').onchange=e=>{tp.speed=String(e.target.value);tpRetune();save()};
 $('tpv').oninput=e=>{tp.vol=+e.target.value;if(tp.master&&ac)tp.master.gain.setTargetAtTime(tp.vol*tp.vol,ac.currentTime,.05);save()};
 /* tap a note's letter on the lanes: that note becomes Sa and its tanpura plays */
 stage.addEventListener('pointerdown',e=>{
@@ -565,7 +573,7 @@ try{const s=JSON.parse(localStorage.getItem('surlab')||'{}');
   if(s.sa>=0&&s.sa<12)st.sa=s.sa|0;if(SP.includes(s.speed))st.speed=s.speed;
   if(s.sens>=0&&s.sens<=2)st.sens=s.sens|0;if(typeof s.clean==='boolean')st.clean=s.clean;
   if(s.tf>=0&&s.tf<=2)tp.first=s.tf|0;
-  if(['s','m','f'].includes(s.ts))tp.speed=s.ts;if(s.tv>=0&&s.tv<=1)tp.vol=+s.tv}catch(e){}
+  if(['1','2','3','4','5'].includes(s.ts))tp.speed=s.ts;else if(s.ts in{s:1,m:1,f:1})tp.speed={s:'2',m:'3',f:'4'}[s.ts];if(s.tv>=0&&s.tv<=1)tp.vol=+s.tv}catch(e){}
 $('tpv').value=tp.vol;
 paint();
 if(document.fonts&&document.fonts.ready)document.fonts.ready.then(drawOverlay);
